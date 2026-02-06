@@ -1,0 +1,65 @@
+services:
+  # Datadog Observability Pipelines Worker (OPW) - Official Datadog image
+  # Documentation: https://docs.datadoghq.com/observability_pipelines/
+  opw:
+    image: datadog/observability-pipelines-worker:2.13.2
+    container_name: opw-worker
+    command: run
+    ports:
+      - "8282:8282"  # HTTP source endpoint
+      - "8686:8686"  # OPW API endpoint
+    environment:
+      - DD_API_KEY=${DD_API_KEY}
+      - DD_OP_PIPELINE_ID=${DD_OP_PIPELINE_ID}
+      - DD_SITE=${DD_SITE:-datadoghq.com}
+      - DD_OP_SOURCE_HTTP_SERVER_ADDRESS=0.0.0.0:8282
+      - DD_OP_API_ENABLED=true
+      - DD_OP_API_ADDRESS=0.0.0.0:8686
+    volumes:
+      # Persist buffer data on disk
+      - opw-buffer-data:/var/lib/observability-pipelines-worker
+    networks:
+      - demo-network   # Internal network for log-generator communication
+      - internet       # External network for Datadog connectivity
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8686/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Log generator - generates JSON logs at configurable rate
+  log-generator:
+    build:
+      context: ./log-generator
+      dockerfile: Dockerfile
+    container_name: log-generator
+    environment:
+      - TARGET_URL=http://opw:8282
+      - LOGS_PER_SECOND=${LOGS_PER_SECOND:-10}
+      - BATCH_SIZE=${BATCH_SIZE:-100}
+      - LOG_TYPES=${LOG_TYPES:-info,warning,error,debug}
+    networks:
+      - demo-network   # Only internal network - no internet access needed
+    depends_on:
+      opw:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  # Internal network - NO internet access
+  # Used for communication between log-generator and OPW
+  demo-network:
+    driver: bridge
+    name: opw-demo-internal
+    internal: true  # <-- KEY: This blocks internet access on this network
+
+  # External network - HAS internet access
+  # Disconnecting OPW from this network will block Datadog connectivity
+  internet:
+    driver: bridge
+    name: opw-demo-internet
+
+volumes:
+  opw-buffer-data:
+    driver: local
