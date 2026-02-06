@@ -64,20 +64,17 @@ DD_API_KEY=your_api_key_here
 DD_SITE=datadoghq.com   # or datadoghq.eu for EU
 ```
 
-### 2. (Optional) Create a pipeline in the Datadog UI
-
-For full integration with the Datadog UI:
+### 2. Create a pipeline in the Datadog UI
 
 1. Go to [Observability Pipelines](https://app.datadoghq.com/observability-pipelines)
 2. Create a new pipeline with:
-   - **Source**: HTTP Server
+   - **Source**: HTTP Server (address: `0.0.0.0:8282`)
    - **Destination**: Datadog Logs
+   - **Buffer**: Disk buffering enabled (configure size and behavior as needed)
 3. Copy the `Pipeline ID` to your `.env`:
    ```bash
    DD_OP_PIPELINE_ID=your_pipeline_id
    ```
-
-> **Note**: Without `DD_OP_PIPELINE_ID`, the worker will use the local configuration `opw/pipeline.yaml`.
 
 ### 3. Make scripts executable
 
@@ -140,27 +137,14 @@ make buffer
 make reconnect
 ```
 
-## ⚙️ Disk Buffering Configuration
+## ⚙️ Configuration
 
-Buffering is configured in `opw/pipeline.yaml`:
+Disk buffering is configured directly in the **Datadog Observability Pipelines UI**. 
 
-```yaml
-sinks:
-  datadog_logs:
-    buffer:
-      # Type: memory or disk
-      # 'disk' persists logs even if the worker restarts
-      type: disk
-      
-      # Maximum buffer size (5GB by default)
-      # With ~1KB/log, can store ~5 million logs
-      max_size: 5368709120
-      
-      # Behavior when buffer is full:
-      # - block: stop accepting (backpressure) - RECOMMENDED
-      # - drop_newest: discard new logs
-      when_full: block
-```
+Go to [Observability Pipelines](https://app.datadoghq.com/observability-pipelines) to configure:
+- Buffer type (memory or disk)
+- Buffer size
+- Behavior when buffer is full
 
 ### Environment Variables
 
@@ -168,9 +152,7 @@ sinks:
 |----------|-------------|---------|
 | `DD_API_KEY` | Datadog API key (required) | - |
 | `DD_SITE` | Datadog site | `datadoghq.com` |
-| `DD_OP_PIPELINE_ID` | Datadog UI pipeline ID (optional) | - |
-| `DD_OP_BUFFER_TYPE` | Buffer type (`memory` or `disk`) | `disk` |
-| `DD_OP_BUFFER_MAX_SIZE` | Max size in bytes | `5368709120` (5GB) |
+| `DD_OP_PIPELINE_ID` | Datadog UI pipeline ID (required) | - |
 | `LOGS_PER_SECOND` | Log generation rate | `50` |
 
 ## 🔍 Available Commands
@@ -213,8 +195,6 @@ op-buffering-demo/
 ├── Makefile                # Simplified commands
 ├── requirements.txt        # Python dependencies for standalone scripts
 ├── direct_to_datadog.py    # Send logs directly to Datadog (bypass OPW)
-├── opw/
-│   └── pipeline.yaml       # Pipeline configuration with buffering
 ├── log-generator/
 │   ├── Dockerfile          # Python generator image
 │   ├── generator.py        # Log generation script
